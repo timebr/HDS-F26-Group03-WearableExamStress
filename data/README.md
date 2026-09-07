@@ -1,21 +1,25 @@
-
 # Data
-This project uses the MIT-BIH Arrhythmia Database from PhysioNet.
+
+This project uses the **A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings** from PhysioNet.
 
 Dataset:
-https://physionet.org/content/mitdb/
+https://physionet.org/content/wearable-exam-stress/
 
 The data are not included in this repository.
 
-The Python WFDB package is used to access records directly from PhysioNet.
+The dataset contains physiological data collected from university students using an Empatica E4 wearable device during real exams. Measurements include electrodermal activity (EDA), heart rate, blood volume pulse (BVP), skin temperature, inter-beat intervals (IBI), and accelerometer data.
+
+The dataset can be downloaded directly from PhysioNet. The files are provided mainly in CSV format and can be loaded in Python using pandas.
 
 Example:
 
 ```python
-import wfdb
+import pandas as pd
 
-record = wfdb.rdrecord("100", pn_dir="mitdb")
+data = pd.read_csv("path/to/file.csv")
+print(data.head())
 ```
 
 ### Important
-Always check the dataset page for citation and reuse instructions.
+
+Always check the dataset page for citation, licensing, and reuse instructions before using the data.
