@@ -1,4 +1,4 @@
-# Project Title
+# Wearable Exam Stress
 
 ## Health Data Science — Fall 2026
 
