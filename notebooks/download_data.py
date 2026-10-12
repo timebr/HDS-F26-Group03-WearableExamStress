@@ -3,7 +3,7 @@ import zipfile
 import urllib.request
 
 DATA_URL = "https://physionet.org/content/wearable-exam-stress/get-zip/1.0.0/"
-DEST_ZIP_PATH = "data/Data.zip"
+DEST_ZIP_PATH = "../data/Data.zip"
 
 def download_progress(block_num, block_size, total_size):
     downloaded = block_num * block_size
