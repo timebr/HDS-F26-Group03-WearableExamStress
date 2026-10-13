@@ -22,6 +22,10 @@ related to students' exam results.
 Is there an association between physiological stress measured by a wearable device during an exam and students' exam
 performance?
 
+Alternative:
+Does a student's average physiological stress level (measured via Heart Rate and Electrodermal Activity) differ significantly between a short exam (Midterm, 1.5 hrs) and a long exam (Final Exam, 3 hrs)?
+
+
 ## Original paper
 
 Title: A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings  
@@ -30,32 +34,43 @@ DOI / URL: https://doi.org/10.13026/kvkb-aj90
 
 ## Dataset
 
-Dataset name: A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings   
-Source: PhysioNet  
-PhysioNet URL: https://physionet.org/content/wearable-exam-stress/1.0.0/  
-Access type: Open Access  
+- **Title:** A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings
+- **URL:** [https://physionet.org/content/wearable-exam-stress/1.0.0/](https://physionet.org/content/wearable-exam-stress/1.0.0/)
+- **Database Slug:** `wearable-exam-stress`
+- **Version:** 1.0.0
+- **Access Type:** Open Access
+- **Signals/Modalities:** EDA, HR, TEMP, ACC, BVP, IBI
+- **Participants/Records:** N = 10 students across 3 exam sessions (Midterm 1, Midterm 2, Final).
 
 ## Project status
 
 Work in progress.
 
-dataset information
-project_dataset = {
-    "dataset_title": "A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings",
-    "physionet_url": " https://physionet.org/content/wearable-exam-stress/",
-    "version": "1.0.0",
-    "access_type": "open access",
-    "signals_or_modalities": "electrodermal activity, heart rate, blood volume pulse, skin surface temperature, inter beat interval, accelerometer data",
-    "records_or_participants": "10 participants: 2 female and 8 males; 3 exams: 2 1.5hr midterms and 1 3hr final",
-    "annotations_or_labels": "exam grades corresponding to the device numbers",
-    "possible_research_question": "Is there an association between physiological stress measured by a wearable device during an exam and students' exam performance?"
-}
+## Suitability & Limitations
+- **Suitability:** This dataset provides continuous, multimodal physiological recordings collected via wrist-worn sensors during real-world college exams. Because it connects real-world stress dynamics directly to quantitative academic performance metrics (exam grades), it offers a rich foundation for analyzing physiological stress responses outside controlled laboratory settings.
+- **Limitations:** The dataset contains data from only 10 participants, limiting statistical power and generalizability. Additionally, as real-world wearable data, the signals contain motion artifacts that require pre-processing and signal filtering.
 
-dataset_summary = pd.Series(project_dataset)
-display(dataset_summary)
+## Cohort & Annotation Preparation (Data Structure)
+Before extracting features, we have defined our data hierarchy as follows:
+- **Participant Identifiers:** Folders named `S1` through `S10`.
+- **Record Identifiers:** Subfolders `Midterm 1`, `Midterm 2`, and `Final`.
+- **Signals/Channels Used:** Continuous physiological signals from the CSV files, primarily `EDA.csv` (Electrodermal Activity) and `HR.csv` (Heart Rate).
+- **Annotation/Target Source:** The target variables (grades) are sourced from `StudentGrades.txt`.
 
-why this dataset may be suitable for your project; This dataset directly supports our research question because it pairs continuous physiological signals (electrodermal activity, heart rate, blood volume pulse, skin temperature) recorded during real exams with the students' actual grades from those same exams — giving us both the "stress" side and the "performance" side of the association we want to test, from the same participants and time windows. It's Open Access and manageable in scope (10 participants, 3 sessions each), making it realistic to explore within the tmimeframe of a course project, and it uses a widely-used consumer wearable (Empatica E4), so any findings would be relevant to how stress-monitoring wearables might be used in real academic settings.
+## Getting Started (How to load the data)
+**Important:** Do NOT commit the raw `.csv` or `.zip` files to this repository. The uncompressed dataset is over 80 MB. 
 
-one possible difficulty or limitation. the sample size of 10 participants is too small, which means the statistical power is very limited. Another limitation is there may be other factors affecting exam grades beside exam time-stress, eg. paper difficulty, how much the student studied. So the conclusion may not be very accurate, ie exam time-stress is may not be the only factor influencing the student's exam performance.
+To download the data locally and begin analysis, run the included programmatic download script:
 
--terence 
+1. Clone this repository.
+2. Open your terminal in the project root directory.
+3. Run the download script:
+   ```bash
+   python scripts/download_data.py
+   ```
+4. The script will automatically fetch and extract the PhysioNet data into a local `data/` directory (which is ignored by Git).
+5. You can now run the Jupyter Notebooks (e.g., `notebooks/firstAnalysis.ipynb`) to explore the data using `pandas`.
+
+## References & Citation
+When using this resource, please cite the original authors:
+> Amin, M. R., Wickramasuriya, D., & Faghih, R. T. (2022). A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings (version 1.0.0). PhysioNet. [https://doi.org/10.13026/kvkb-aj90](https://doi.org/10.13026/kvkb-aj90)
