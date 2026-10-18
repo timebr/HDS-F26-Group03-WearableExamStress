@@ -66,7 +66,7 @@ To download the data locally and begin analysis, run the included programmatic d
 2. Open your terminal in the project root directory.
 3. Run the download script:
    ```bash
-   python scripts/download_data.py
+   python notebooks/download_data.py
    ```
 4. The script will automatically fetch and extract the PhysioNet data into a local `data/` directory (which is ignored by Git).
 5. You can now run the Jupyter Notebooks (e.g., `notebooks/firstAnalysis.ipynb`) to explore the data using `pandas`.
