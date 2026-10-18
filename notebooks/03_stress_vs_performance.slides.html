@@ -7440,7 +7440,8 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Are-stressed-students-worse-(or-better)-at-exams?">Are stressed students worse (or better) at exams?<a class="anchor-link" href="#Are-stressed-students-worse-(or-better)-at-exams?">¶</a></h1><p><strong>Research question:</strong> Is there an association between physiological stress measured by a wearable device during an exam and students' exam performance?</p>
+<h1 id="Are-stressed-students-worse-(or-better)-at-exams?">Are stressed students worse (or better) at exams?<a class="anchor-link" href="#Are-stressed-students-worse-(or-better)-at-exams?">¶</a></h1><p><strong>Group 3:</strong> Tim Eberle, Katharina Thurau, Luca Medina Stancioli, Zhen Ming Terence Tng · Health Data Science, Fall 2026</p>
+<p><strong>Research question:</strong> Is there an association between physiological stress measured by a wearable device during an exam and students' exam performance?</p>
 <p><strong>Data:</strong> 10 students wore an Empatica E4 wristband during Midterm 1, Midterm 2 and the Final (<a href="https://physionet.org/content/wearable-exam-stress/1.0.0/">PhysioNet</a>, Amin et al. 2022). <code>StudentGrades.txt</code> holds their grades for all three exams.</p>
 </div>
 </div>
@@ -7451,7 +7452,7 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Two-ways-to-ask-the-question">Two ways to ask the question<a class="anchor-link" href="#Two-ways-to-ask-the-question">¶</a></h2><p><strong>Stress measures:</strong> the same as in <code>02_midterm_vs_final.ipynb</code>: heart rate (HR) and electrodermal activity (EDA), cleaned with <code>preprocessing.py</code>, cut to the exam window and with high-motion minutes removed.</p>
+<h2 id="Two-ways-to-ask-the-question">Two ways to ask the question<a class="anchor-link" href="#Two-ways-to-ask-the-question">¶</a></h2><p><strong>Stress measures:</strong> heart rate (HR) and electrodermal activity (EDA). HR rises when the body's "fight or flight" system is active; EDA measures skin sweating, which reacts only to that stress system.</p>
 <ul>
 <li><strong>Between students</strong> (one exam at a time): did the students who were more stressed in an exam get lower grades than their classmates?</li>
 <li><strong>Within students</strong> (across the three exams): did a student do worse in the exam where <em>they</em> were more stressed than usual?</li>
@@ -7465,7 +7466,44 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="1.-Load-and-preprocess-the-signals">1. Load and preprocess the signals<a class="anchor-link" href="#1.-Load-and-preprocess-the-signals">¶</a></h2><p>This is the pipeline from notebook 02 in one cell; see there for plots and the reasoning behind each step (plausibility check, EDA low-pass filter, 1-minute averages, cutting out the exam, removing the 5% most active minutes).</p>
+<h2 id="1.-Load-and-preprocess-the-signals">1. Load and preprocess the signals<a class="anchor-link" href="#1.-Load-and-preprocess-the-signals">¶</a></h2><p>Raw wearable data contain errors and noise. We clean it in five steps (the code is in <code>preprocessing.py</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What we do</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plausibility check</td>
+<td>HR outside 40 to 200 bpm and EDA below 0.01 µS become missing</td>
+<td>Such values come from the sensor, not the body</td>
+</tr>
+<tr>
+<td>Low-pass filter (EDA)</td>
+<td>Butterworth filter, 1 Hz cut-off</td>
+<td>EDA changes slowly; fast wiggles are noise</td>
+</tr>
+<tr>
+<td>1-minute averages</td>
+<td>Average each signal per minute</td>
+<td>Same time axis for HR and EDA, less noise</td>
+</tr>
+<tr>
+<td>Cut out the exam</td>
+<td>Keep only the 90 (midterm) or 180 (final) exam minutes</td>
+<td>Recordings are 3 to 7 hours long and include walking to and from the exam</td>
+</tr>
+<tr>
+<td>Motion removal</td>
+<td>Drop the 5% most active exam minutes per student (accelerometer)</td>
+<td>Movement raises HR and EDA without any stress</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Exam timing:</strong> the dataset readme says all exams started at 9:00. That fits the midterms, but the final recordings only start at 10:28. From when the wristband had skin contact we estimate the final ran from minute 20 to 200 of the recording.</p>
 </div>
 </div>
 </div>
@@ -7796,7 +7834,7 @@ main {
 <li><strong>Stress is not only harmful:</strong> moderate arousal can help performance (the Yerkes–Dodson idea), which a correlation would miss. With 10 points per exam we cannot fit a curve reliably.</li>
 <li><strong>No resting baseline:</strong> we only see each student during exams, so "more stressed" means relative to their other exams, not to a calm day.</li>
 <li><strong>HR is not only stress:</strong> caffeine, sleep, temperature and sitting posture all raise HR too.</li>
-<li><strong>Exam timing of the final is estimated</strong> from the data (see notebook 02).</li>
+<li><strong>Exam timing of the final is estimated</strong> from when the wristband had skin contact, because the readme's 9:00 start does not fit the recordings.</li>
 <li><strong>Grades measure more than the exam day:</strong> preparation and prior knowledge matter much more than one morning's physiology.</li>
 </ul>
 </div>
