@@ -17,20 +17,32 @@ Empatica E4 wristband during real exams, including heart rate, electrodermal act
 movement. These measurements will be analysed to identify patterns of physiological stress and explore whether they are
 related to students' exam results.
 
-## Research question
+## Paper we reproduce
 
-Is there an association between physiological stress measured by a wearable device during an exam and students' exam
-performance?
+**Main paper:** Kasap, A. K., & Kurt, B. (2025). Exploring the Correlation of Physiological Stress Signals with Student
+Exam Performance: A Preliminary Study. *Applied Psychophysiology and Biofeedback*, 50, 149–164.
+https://doi.org/10.1007/s10484-025-09685-2 (open access, CC BY 4.0)
 
-Alternative:
-Does a student's average physiological stress level (measured via Heart Rate and Electrodermal Activity) differ significantly between a short exam (Midterm, 1.5 hrs) and a long exam (Final Exam, 3 hrs)?
+They use this exact dataset, average EDA, HR and skin temperature per student and exam, compare the three exams
+(Kruskal–Wallis / ANOVA), correlate the signals with each other and with the grade, and fit a regression tree that
+predicts the grade (reported R² = 0.78, evaluated on the same data it was trained on).
 
+**Dataset paper (cite as well):** Amin, M. R., Wickramasuriya, D. S., & Faghih, R. T. (2022). A Wearable Exam Stress
+Dataset for Predicting Grades using Physiological Signals. *2022 IEEE Healthcare Innovations and Point of Care
+Technologies (HI-POCT)*. https://ieeexplore.ieee.org/abstract/document/9744065
 
-## Original paper
+## Research questions
 
-Title: A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings  
-Authors: Amin, M. R., Wickramasuriya, D., & Faghih, R. T. (2022)  
-DOI / URL: https://doi.org/10.13026/kvkb-aj90  
+1. **Reproduction:** Do average EDA, HR and skin temperature differ between Midterm 1, Midterm 2 and the Final, and
+   how are they related to each other and to the grade? (Compare with Kasap & Kurt's tests and correlations.)
+2. **Reproduction with honest evaluation:** Can a decision tree on per-exam EDA, HR and temperature predict a student's
+   grade? We refit the paper's model, then evaluate it with leave-one-student-out cross-validation against a
+   simple baseline to see how much of the reported R² = 0.78 holds on unseen students.
+3. **Extension:** Do richer physiological features (EDA peaks and tonic level, heart rate variability from IBI,
+   change from the start to the end of the exam) give better predictions than the plain averages?
+
+Earlier exploratory questions (midterm presentation, notebooks 02 and 03): is the long final more stressful than the
+short midterms, and is stress associated with exam performance?
 
 ## Dataset
 
@@ -57,20 +69,32 @@ Before extracting features, we have defined our data hierarchy as follows:
 - **Signals/Channels Used:** Continuous physiological signals from the CSV files, primarily `EDA.csv` (Electrodermal Activity) and `HR.csv` (Heart Rate).
 - **Annotation/Target Source:** The target variables (grades) are sourced from `StudentGrades.txt`.
 
+## Repository structure
+
+```
+data/            dataset goes here (not in git); README.md explains how to get it
+notebooks/       analysis notebooks (02, 03 = midterm presentation analyses)
+notebooks/archive/  early exploration, kept for reference
+presentations/   slide decks exported from the notebooks
+src/             reusable code: download_data.py, data_loader.py, preprocessing.py
+requirements.txt Python packages needed
+```
+
 ## Getting Started (How to load the data)
 **Important:** Do NOT commit the raw `.csv` or `.zip` files to this repository. The uncompressed dataset is over 80 MB. 
 
 To download the data locally and begin analysis, run the included programmatic download script:
 
 1. Clone this repository.
-2. Open your terminal in the project root directory.
+2. Open your terminal in the project root directory and install the packages: `pip install -r requirements.txt`
 3. Run the download script:
    ```bash
-   python notebooks/download_data.py
+   python src/download_data.py
    ```
 4. The script will automatically fetch and extract the PhysioNet data into a local `data/` directory (which is ignored by Git).
-5. You can now run the Jupyter Notebooks (e.g., `notebooks/firstAnalysis.ipynb`) to explore the data using `pandas`.
+5. You can now run the Jupyter Notebooks (e.g., `notebooks/02_midterm_vs_final.ipynb`) to explore the data using `pandas`.
 
 ## References & Citation
-When using this resource, please cite the original authors:
+When using this resource, please cite the dataset, the dataset paper (Amin et al., 2022, above) and PhysioNet:
 > Amin, M. R., Wickramasuriya, D., & Faghih, R. T. (2022). A Wearable Exam Stress Dataset for Predicting Cognitive Performance in Real-World Settings (version 1.0.0). PhysioNet. [https://doi.org/10.13026/kvkb-aj90](https://doi.org/10.13026/kvkb-aj90)
+> Pollard, T., Moody, B. E., Lehman, L., Gow, B., Fernandes, C., Xie, C., Johnson, A., Mark, R. G., & Heldt, T. (2026). PhysioNet as a global platform for biomedical research. *Nature Health*. https://doi.org/10.1038/s44360-026-00096-z

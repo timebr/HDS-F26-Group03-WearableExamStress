@@ -224,3 +224,12 @@ __marimo__/
 
 #Ignoring raw data
 data/raw/
+
+# OS / IDE files
+.DS_Store
+.idea/
+.vscode/
+
+# Generated outputs (regenerate with the pipeline)
+results/
+figures/

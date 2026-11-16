@@ -1,7 +1,7 @@
 """Download and unpack the Wearable Exam Stress dataset into <repo>/data/.
 
 Works no matter which folder you run it from:
-    python notebooks/download_data.py
+    python src/download_data.py
 """
 
 import urllib.request

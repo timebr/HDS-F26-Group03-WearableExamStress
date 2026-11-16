@@ -1,0 +1,18 @@
+# Python 3.11+. Install with: pip install -r requirements.txt
+# Pin exact versions (pip freeze) once the final pipeline and Dockerfile are in place.
+
+# Data handling and statistics
+numpy>=1.26
+pandas>=2.2
+scipy>=1.13
+
+# Plots
+matplotlib>=3.8
+
+# Notebooks
+jupyter
+ipykernel
+
+# Planned for feature extraction and modelling
+neurokit2>=0.2.10
+scikit-learn>=1.5
