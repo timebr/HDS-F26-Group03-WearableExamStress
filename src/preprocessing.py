@@ -1,4 +1,4 @@
-"""Preprocessing steps for the E4 signals, used by 02_midterm_vs_final.ipynb.
+"""Preprocessing steps for the E4 signals, used by the analysis notebooks in notebooks/.
 
 Every function takes the long DataFrame from data_loader.load_all() (one row per
 sample) and returns a cleaned copy. The idea is the same for all signals:

@@ -224,3 +224,9 @@ __marimo__/
 
 #Ignoring raw data
 data/raw/
+
+# Pipeline outputs (regenerate by running src/run_pipeline.py)
+results/*
+figures/*
+!results/.gitkeep
+!figures/.gitkeep

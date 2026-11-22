@@ -1,0 +1,19 @@
+# Supported Python version: 3.11+ (tested with 3.11-3.14).
+# Install with: pip install -r requirements.txt
+
+# Data handling and statistics
+numpy>=1.26
+pandas>=2.2
+scipy>=1.13
+
+# Plots
+matplotlib>=3.8
+
+# Notebooks
+jupyter
+ipykernel
+
+# Planned for Person C (physiological feature extraction) and Person D (ML models).
+# Not yet imported by any code in this repository.
+neurokit2>=0.2.10
+scikit-learn>=1.5

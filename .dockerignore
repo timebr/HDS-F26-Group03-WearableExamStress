@@ -1,0 +1,21 @@
+.git/
+.idea/
+.vscode/
+
+# Dataset and generated outputs: mounted at runtime, not baked into the image
+data/
+results/
+figures/
+
+# Notebooks and docs are not needed to run the pipeline
+notebooks/
+presentations/
+docs/
+*.md
+
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
