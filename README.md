@@ -5,7 +5,6 @@
 ### Group members
 
 - Tim Eberle
-- Katharina Thurau
 - Luca Medina Stancioli
 - Zhen Ming Terence Tng
 

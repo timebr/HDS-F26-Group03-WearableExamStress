@@ -60,7 +60,10 @@ def clean_eda(df, cutoff_hz=EDA_CUTOFF_HZ):
         # put the gaps back so we don't pretend we measured something there
         return pd.Series(np.where(group["value"].isna(), np.nan, filtered), index=group.index)
 
-    df["value"] = df.groupby(KEYS, observed=True, group_keys=False)[["time_s", "value"]].apply(_filter)
+    # Loop instead of groupby().apply(): with a single recording, apply returns
+    # a wide table instead of one long column and the assignment fails.
+    parts = [_filter(g) for _, g in df.groupby(KEYS, observed=True)]
+    df["value"] = pd.concat(parts)
     return df
 
 
