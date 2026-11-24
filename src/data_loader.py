@@ -19,8 +19,10 @@ STUDENT_IDS = [f"S{i}" for i in range(1, 11)]
 EXAM_SESSIONS = ["Midterm 1", "Midterm 2", "Final"]
 SIGNALS = ["ACC", "BVP", "EDA", "HR", "IBI", "TEMP"]
 
-# Paths tried when no path is given; works from the repo root and from notebooks/
-_CANDIDATE_ROOTS = [Path("data"), Path("../data")]
+# Paths tried when no path is given: <repo>/data (found from this file's location),
+# then data/ and ../data relative to the current folder
+_REPO_DATA = Path(__file__).resolve().parent.parent / "data"
+_CANDIDATE_ROOTS = [_REPO_DATA, Path("data"), Path("../data")]
 
 
 def find_data_root(base=None):
