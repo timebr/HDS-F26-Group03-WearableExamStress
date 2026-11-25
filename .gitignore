@@ -230,6 +230,8 @@ data/raw/
 .idea/
 .vscode/
 
-# Generated outputs (regenerate with the pipeline)
-results/
-figures/
+# Pipeline outputs (regenerate by running src/run_pipeline.py)
+results/*
+figures/*
+!results/.gitkeep
+!figures/.gitkeep

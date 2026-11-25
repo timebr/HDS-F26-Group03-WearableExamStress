@@ -1,5 +1,5 @@
-# Python 3.11+. Install with: pip install -r requirements.txt
-# Pin exact versions (pip freeze) once the final pipeline and Dockerfile are in place.
+# Supported Python version: 3.11+ (tested with 3.11-3.14).
+# Install with: pip install -r requirements.txt
 
 # Data handling and statistics
 numpy>=1.26

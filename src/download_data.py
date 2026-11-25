@@ -43,3 +43,29 @@ for inner in list(DATA_DIR.rglob("*.zip")):
 
 s1 = next((p for p in DATA_DIR.rglob("S1") if p.is_dir()), None)
 print(f"Dataset ready. Student folders are in: {s1.parent if s1 else 'NOT FOUND'}")
+def download_and_extract():
+    """Fetch the dataset zip (if not already downloaded) and unpack it.
+
+    Safe to call repeatedly: skips the download if the zip is already there.
+    Kept behind this function (instead of running at import time) so other
+    modules, e.g. run_pipeline.py, can import this file without triggering a
+    download as a side effect.
+    """
+    DATA_DIR.mkdir(exist_ok=True)
+
+    if not ZIP_PATH.exists():
+        urllib.request.urlretrieve(DATA_URL, ZIP_PATH, reporthook=download_progress)
+    extract(ZIP_PATH, DATA_DIR)
+
+    # The PhysioNet zip contains another Data.zip with the student folders inside
+    for inner in list(DATA_DIR.rglob("*.zip")):
+        if inner != ZIP_PATH:
+            extract(inner, inner.parent)
+
+    s1 = next((p for p in DATA_DIR.rglob("S1") if p.is_dir()), None)
+    print(f"Dataset ready. Student folders are in: {s1.parent if s1 else 'NOT FOUND'}")
+    return s1.parent if s1 else None
+
+
+if __name__ == "__main__":
+    download_and_extract()

@@ -7565,7 +7565,7 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p><strong>Before and after filtering</strong> for one student. Zoom in on 5 minutes so the difference is visible.</p>
+<p><strong>Before and after filtering</strong> for one student (5 minute window)</p>
 </div>
 </div>
 </div>
@@ -7587,9 +7587,16 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Where-is-the-exam-inside-the-recording?">Where is the exam inside the recording?<a class="anchor-link" href="#Where-is-the-exam-inside-the-recording?">¶</a></h3><p>The table in section 2 shows recordings of 3 to 7 hours, but the exams lasted only 1.5 h (midterms) and 3 h (final). The students wore the wristband on the way to and from the exam too.</p>
-<p>The dataset readme says every exam started at <strong>9:00</strong> (US Central time). That works for the midterms. The final recordings, however, only start at <strong>10:28</strong>, so 9:00 cannot be right for the final. We can see in the data when the wristband was really on the skin: EDA is almost 0 when the sensor has no skin contact. In the midterms, students took the wristband off about 10 minutes after the exam ended. In the final this happened around minute 209 for every student, so we estimate the final ran from <strong>minute 20 to 200</strong>.</p>
-<p>Each dot below is a minute where EDA was above 0.05 µS (sensor on skin). The shaded area is the exam window we use.</p>
+<h3 id="Where-is-the-exam-inside-the-recording?">Where is the exam inside the recording?<a class="anchor-link" href="#Where-is-the-exam-inside-the-recording?">¶</a></h3><ul>
+<li><p><strong>Duration Discrepancy:</strong> Raw recordings span 3 to 7 hours, but the actual exams were significantly shorter (Midterms: 1.5 hours, Final: 3 hours)</p>
+</li>
+<li><p><strong>Timestamp Inconsistency:</strong> Dataset documentation states a 9:00 AM start for all exams. This aligns with the midterms, but not the final exam recordings</p>
+</li>
+<li><p><strong>Estimation Strategy:</strong> We apply a assumption based on the corresponding paper: wristbands were put on an average of <strong>5 minutes</strong> before the exam officially began.</p>
+</li>
+<li><p><strong>Visual Confirmation:</strong> In the accompanying plot, each dot represents a minute where EDA exceeded 0.05 µS (confirming active skin contact). The shaded area highlights this newly defined exam window.</p>
+</li>
+</ul>
 </div>
 </div>
 </div>
@@ -7611,7 +7618,12 @@ main {
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Making-students-comparable">Making students comparable<a class="anchor-link" href="#Making-students-comparable">¶</a></h3><p>People differ a lot: one student's resting HR might be 60, another's 85, and EDA levels vary even more between people. We z-score each student's values over all three exams together: 0 is that student's own average, and +1 means "one standard deviation above their usual level". This way we compare each student with themselves.</p>
+<h3 id="Making-students-comparable">Making students comparable<a class="anchor-link" href="#Making-students-comparable">¶</a></h3><ul>
+<li><strong>Individual Baselines Vary:</strong> Natural physiological resting states differ significantly (e.g., one student's resting HR might be 60 bpm, another's 85 bpm, with EDA varying even more)</li>
+<li><strong>Z-Score Normalization:</strong> We standardized the data by calculating a z-score for each student across all three of their exams combined</li>
+<li><strong>Personalized Scaling:</strong> In this system, a score of 0 represents the student's personal baseline average, and +1 indicates one standard deviation above their normal level (z-score)</li>
+<li><strong>Fair Comparison:</strong> This transforms absolute numbers into relative stress levels, allowing us to accurately compare each student against their own baseline.</li>
+</ul>
 </div>
 </div>
 </div>
