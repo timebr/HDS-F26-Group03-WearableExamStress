@@ -22,9 +22,12 @@ so a model is never evaluated on a student it was partly trained on:
   training data itself, not held out). We evaluate with LOSO instead, which
   is a harder, more honest test and not directly comparable to that number.
 
-All models are deliberately simple (logistic/linear regression, a shallow
-decision tree, and dummy baselines) given only 27-30 observations from 10
-students. All preprocessing that depends on the data -- missing-value
+All models are deliberately simple (logistic/linear regression, decision
+trees, and dummy / session-mean baselines) given only 27-30 observations from
+10 students. The regression tree mirrors the paper's model: it is fit once
+in-sample (as the paper reports it) and once under LOSO, so the gap between
+the two numbers is shown directly instead of only argued (see
+paper_tree_insample_vs_loso). All preprocessing that depends on the data -- missing-value
 imputation, feature scaling, and the classification threshold -- is fit on
 the training fold only, inside the LOSO loop, so no information from a held-
 out student leaks into its own prediction.
@@ -65,7 +68,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.preprocessing import StandardScaler
-from sklearn.tree import DecisionTreeClassifier, plot_tree
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, plot_tree
 
 import features as ft
 
@@ -92,8 +95,12 @@ CLASSIFICATION_QUANTILE = 0.5  # median split on the training fold's Grade_pct
 # Data
 # ---------------------------------------------------------------------------
 
-def load_feature_table(path=None):
+def load_feature_table(path=None, rebuild=False):
     """Load Person C's feature table, building it if results/features.csv is missing.
+
+    results/features.csv is not tracked by git, so it can silently fall behind
+    src/features.py. A warning is raised when the cached file is older than
+    features.py; pass rebuild=True to always rebuild it from the raw data.
 
     Validates that the loaded table has every column this module currently needs
     (the extended feature set plus the grade column). A cached results/features.csv
@@ -102,7 +109,15 @@ def load_feature_table(path=None):
     worse, silently run if the stale and current columns happen to overlap.
     """
     path = Path(path) if path else RESULTS_DIR / "features.csv"
-    if path.exists():
+    features_src = Path(ft.__file__).resolve()
+    if path.exists() and not rebuild:
+        if path.stat().st_mtime < features_src.stat().st_mtime:
+            warnings.warn(
+                f"{path} is older than {features_src.name}; it may be stale. Rerun "
+                "`python src/features.py` (or call load_feature_table(rebuild=True)) "
+                "to regenerate it.",
+                stacklevel=2,
+            )
         df = pd.read_csv(path)
     else:
         df = ft.build_feature_table(verbose=False)
@@ -135,8 +150,17 @@ def loso_folds(df, group_col=GROUP_COL):
         yield student, df.loc[~test_mask].copy(), df.loc[test_mask].copy()
 
 
-def assert_no_loso_leakage(df, group_col=GROUP_COL):
-    """Programmatic check: no student ever appears in both train and test of a fold."""
+def assert_no_loso_leakage(df, group_col=GROUP_COL, feature_cols=None):
+    """Sanity checks on the LOSO design.
+
+    1. Fold split: no student is on both sides of a fold, and every row is
+       tested exactly once across the folds.
+    2. Train-only fitting: changing the held-out student's grades and features
+       must not change the classification threshold or the fitted scaling of
+       the training data. This catches a future edit that fits preprocessing
+       on train + test by mistake, which check 1 alone cannot see.
+    """
+    tested = []
     for student, train_df, test_df in loso_folds(df, group_col):
         assert student not in set(train_df[group_col]), (
             f"LOSO leakage: {student} present in its own training fold"
@@ -144,6 +168,20 @@ def assert_no_loso_leakage(df, group_col=GROUP_COL):
         assert set(test_df[group_col]) == {student}, (
             f"LOSO leakage: test fold for {student} contains other students"
         )
+        tested.extend(test_df.index)
+    assert sorted(tested) == sorted(df.index), "LOSO folds do not test every row exactly once"
+
+    feature_cols = feature_cols or FEATURE_SETS["paper"]
+    _, train_df, test_df = next(loso_folds(df, group_col))
+    perturbed = test_df.copy()
+    perturbed[GRADE_COL] = perturbed[GRADE_COL] + 1000.0
+    perturbed[feature_cols] = perturbed[feature_cols] * 50.0 + 1000.0
+    _, _, thr_a = _classification_target(train_df, test_df)
+    _, _, thr_b = _classification_target(train_df, perturbed)
+    assert thr_a == thr_b, "LOSO leakage: classification threshold depends on the test student"
+    Xa, _ = _prepare_features(train_df, test_df, feature_cols)
+    Xb, _ = _prepare_features(train_df, perturbed, feature_cols)
+    assert np.allclose(Xa, Xb), "LOSO leakage: feature scaling depends on the test student"
     return True
 
 
@@ -302,11 +340,25 @@ def run_classification_loso(df, feature_cols, grade_col=GRADE_COL, quantile=CLAS
 # Regression: LOSO evaluation
 # ---------------------------------------------------------------------------
 
+# Regression tree analogous to the paper's rpart tree. Grown with only a minimum
+# leaf size (no depth limit), because that is the setting that reproduces the
+# paper's in-sample R^2 of about 0.78 on our paper feature set; see
+# paper_tree_insample_vs_loso.
+PAPER_TREE_PARAMS = {"min_samples_leaf": 2, "random_state": RANDOM_STATE}
+
+
 def _regression_models():
     return {
         "dummy": DummyRegressor(strategy="mean"),
         "linreg": LinearRegression(),
+        "tree": DecisionTreeRegressor(**PAPER_TREE_PARAMS),
     }
+
+
+# Baseline that ignores physiology entirely and predicts the training students'
+# mean grade for the same exam session. Any physiological model has to beat it
+# to show signal beyond "which exam was it".
+SESSION_BASELINE = "session_mean"
 
 
 def run_regression_loso(df, feature_cols, grade_col=GRADE_COL):
@@ -316,10 +368,15 @@ def run_regression_loso(df, feature_cols, grade_col=GRADE_COL):
     points per fold; the pooled R^2 (over all 30 out-of-fold predictions) is
     the more trustworthy summary and is what should be compared, loosely and
     not as a reproduction, to the paper's in-sample R^2 = 0.78.
+
+    Note that even the mean-only dummy gets a negative pooled R^2 under LOSO:
+    leaving out a high-scoring student lowers the training mean (and vice
+    versa), so its predictions always lean away from the held-out student.
+    That is expected, and why the baselines are the benchmark, not R^2 = 0.
     """
     fold_rows = []
     pooled_preds = {name: {"y_true": [], "y_pred": [], "student": []}
-                     for name in _regression_models()}
+                     for name in [*_regression_models(), SESSION_BASELINE]}
 
     for student, train_df, test_df in loso_folds(df):
         X_train, X_test = _prepare_features(train_df, test_df, feature_cols)
@@ -335,11 +392,42 @@ def run_regression_loso(df, feature_cols, grade_col=GRADE_COL):
             m = regression_metrics(y_test, y_pred)
             fold_rows.append({"student": student, "model": name, "n_test": len(y_test), **m})
 
+        session_means = train_df.groupby(SESSION_COL)[grade_col].mean()
+        y_pred = test_df[SESSION_COL].map(session_means).fillna(train_df[grade_col].mean()).to_numpy(dtype=float)
+        pooled_preds[SESSION_BASELINE]["y_true"].extend(y_test.tolist())
+        pooled_preds[SESSION_BASELINE]["y_pred"].extend(y_pred.tolist())
+        pooled_preds[SESSION_BASELINE]["student"].extend([student] * len(y_test))
+        m = regression_metrics(y_test, y_pred)
+        fold_rows.append({"student": student, "model": SESSION_BASELINE, "n_test": len(y_test), **m})
+
     fold_table = pd.DataFrame(fold_rows)
     pooled_rows = {name: {**regression_metrics(p["y_true"], p["y_pred"]), "n_predictions": len(p["y_true"])}
                    for name, p in pooled_preds.items()}
     pooled_table = pd.DataFrame(pooled_rows).T
     return {"fold": fold_table, "pooled": pooled_table, "predictions": pooled_preds}
+
+
+def paper_tree_insample_vs_loso(df, feature_cols, grade_col=GRADE_COL, loso_result=None):
+    """Fit the paper-style regression tree in-sample (as the paper reports it)
+    and compare with its LOSO performance on the same data.
+
+    The in-sample row is what Kasap & Kurt (2025) report (R^2 = 0.78, RMSE =
+    10.27): the tree is scored on the same 30 rows it was fit on. The LOSO row
+    scores the same kind of tree only on students it never saw. The gap between
+    the two is the overfitting that an in-sample evaluation hides.
+    """
+    X = df[feature_cols].astype(float)
+    X = X.fillna(X.median())
+    y = df[grade_col].to_numpy(dtype=float)
+    tree = DecisionTreeRegressor(**PAPER_TREE_PARAMS).fit(X, y)
+    insample = regression_metrics(y, tree.predict(X))
+    if loso_result is None:
+        loso_result = run_regression_loso(df, feature_cols, grade_col)
+    loso = loso_result["pooled"].loc["tree", ["mae", "rmse", "r2"]].to_dict()
+    return pd.DataFrame([
+        {"evaluation": "in-sample (as in the paper)", **insample, "n_leaves": tree.get_n_leaves()},
+        {"evaluation": "LOSO (held-out students)", **loso, "n_leaves": np.nan},
+    ])
 
 
 # ---------------------------------------------------------------------------
@@ -415,12 +503,11 @@ def permutation_test(df, feature_cols, task, model_name, statistic, grade_col=GR
 
     observed = _stat(df)
 
-    identity = tuple(range(n))
+    # Draws are uniform over all 10! orderings, identity included: that is what
+    # makes (1 + #{null >= observed}) / (n + 1) a valid p-value.
     null_stats = []
     for _ in range(n_permutations):
-        perm = tuple(rng.permutation(n))
-        if perm == identity:  # a true null draw gives no information; redraw once
-            perm = tuple(rng.permutation(n))
+        perm = rng.permutation(n)
         mapping = {students[i]: students[perm[i]] for i in range(n)}
         permuted_df = _permute_target_by_student(df, grade_col, mapping)
         null_stats.append(_stat(permuted_df))
@@ -589,7 +676,7 @@ def run_full_analysis(df, feature_set_name, n_permutations=300, seed=42,
     figures_dir.mkdir(exist_ok=True)
     suffix = feature_set_name
 
-    assert_no_loso_leakage(df)
+    assert_no_loso_leakage(df, feature_cols=feature_cols)
 
     log(f"[{suffix}] classification LOSO ({len(feature_cols)} features: {feature_cols})")
     cls = run_classification_loso(df, feature_cols)
@@ -600,6 +687,8 @@ def run_full_analysis(df, feature_set_name, n_permutations=300, seed=42,
     reg = run_regression_loso(df, feature_cols)
     reg["fold"].to_csv(results_dir / f"model_regression_fold_{suffix}.csv", index=False)
     reg["pooled"].to_csv(results_dir / f"model_regression_pooled_{suffix}.csv")
+    tree_cmp = paper_tree_insample_vs_loso(df, feature_cols, loso_result=reg)
+    tree_cmp.to_csv(results_dir / f"model_paper_tree_insample_vs_loso_{suffix}.csv", index=False)
 
     log(f"[{suffix}] interpretation (full-data fit)")
     interp = fit_interpretation_models(df, feature_cols)
@@ -632,9 +721,10 @@ def run_full_analysis(df, feature_set_name, n_permutations=300, seed=42,
 
     log(f"[{suffix}] pooled classification metrics:\n{cls['pooled'].round(3)}")
     log(f"[{suffix}] pooled regression metrics:\n{reg['pooled'].round(3)}")
+    log(f"[{suffix}] paper-style tree, in-sample vs LOSO:\n{tree_cmp.round(3)}")
     log(f"[{suffix}] permutation p-values:\n{perm_summary.round(3)}")
 
-    return {"classification": cls, "regression": reg, "interpretation": interp,
+    return {"classification": cls, "regression": reg, "interpretation": interp, "paper_tree": tree_cmp,
              "permutation": {"classification": perm_cls, "regression": perm_reg}}
 
 

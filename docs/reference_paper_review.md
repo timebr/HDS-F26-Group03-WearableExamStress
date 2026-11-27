@@ -133,8 +133,8 @@ Person C's feature table ([`src/features.py`](../src/features.py)).
 **What we reproduce in spirit, not exactly:**
 - The same input signals (EDA, HR, TEMP averages — our `paper` feature set) and the same general goal (predict
   exam grade from physiological features).
-- A tree-based model (a shallow `sklearn.tree.DecisionTreeClassifier`, not R's `rpart`, and a classifier rather
-  than a regression tree), alongside logistic/linear regression and dummy baselines the paper does not report.
+- A regression tree like the paper's (`sklearn.tree.DecisionTreeRegressor`, not R's `rpart`), plus a shallow
+  classification tree, logistic/linear regression, and dummy and session-mean baselines the paper does not report.
 
 **What differs, deliberately:**
 - **Target type.** The paper predicts the continuous grade only. We predict both the continuous `Grade_pct`
@@ -157,15 +157,16 @@ Person C's feature table ([`src/features.py`](../src/features.py)).
   specifically (see `src/model.py`'s docstring for the full method); this has no counterpart to compare against in
   the paper.
 
-**Result:** pooled LOSO R² is **below the dummy (mean-only) baseline** for linear regression on both feature sets,
-and pooled classification balanced accuracy is close to chance; the permutation test does not reject the null in
-any of the four classification/regression × feature-set combinations tested (all p ≥ 0.46). This points the
-opposite way from the paper's reported R² = 0.78, which is consistent with — not contradicted by — the different
-evaluation protocol: a model with no real generalizable signal can still fit an in-sample R² of 0.78 if it is
-flexible enough relative to only 30 training points, which is a known risk with regression trees on datasets this
-small. We cannot determine from our results alone whether the paper's tree would also lose most of its apparent
-predictive power under LOSO, since the paper does not report that evaluation and we have not had access to the
-paper's own code or fitted tree to test it ourselves.
+**Result:** pooled LOSO R² is **below the dummy (mean-only) and session-mean baselines** for every regression
+model on both feature sets, and pooled classification balanced accuracy is close to chance; the permutation test
+does not reject the null in any of the four classification/regression × feature-set combinations tested (all
+p ≥ 0.46).
+
+The gap to the paper is shown directly rather than only argued: our paper-style regression tree on EDA, HR and
+TEMP means reaches **R² ≈ 0.78 in-sample** (the paper's number) but **R² ≈ −0.76 under LOSO**
+(`notebooks/05_modelling.ipynb`, section 6b). A tree flexible enough to fit 30 rows that well does so without any
+signal that generalises to a new student. We still cannot test the paper's own fitted tree, since its code and
+model are not available.
 
 ## 10. Limitations to discuss
 
