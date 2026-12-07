@@ -87,6 +87,9 @@ temporal analysis.
   the models work equally well for different groups (Lecture 9). It is one course, one cohort and one wristband
   model, so the results may not hold for other students, exams or devices.
 - **Signal quality:** wrist EDA and HR are sensitive to motion and sensor contact.
+- **No automatic feature extraction:** we did not use tsfresh. It creates hundreds of features per signal, and with
+  only 30 exams (27 training rows per fold) the models would overfit even more; our 10 extended features already do
+  worse than the paper's 3. We chose a few features with a clear physiological meaning instead.
 - **No causal claims:** coefficients and tree splits describe association in this sample only.
 
 ## How to reproduce
@@ -144,7 +147,7 @@ Dockerfile          container image that runs the pipeline
 - **Data and methods:** the dataset and the reference paper cited below. No code from the paper's authors was used.
 - **Generative AI:** Claude (Anthropic) was used to review code,
   suggest fixes and draft parts of the documentation. All AI-assisted changes were reviewed, run and checked by the
-  group memeber, which takes responsibility for the submitted work. We additionally always compared any AI generated content with the input given in the lectures.
+  group member, which takes responsibility for the submitted work. We additionally always compared any AI generated content with the input given in the lectures.
 
 ## References
 
