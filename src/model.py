@@ -1,4 +1,4 @@
-"""Predictive modelling (Person D).
+"""Predictive modelling.
 
 Question: can the physiological features of one exam tell us whether the
 student did well on that exam?
@@ -29,7 +29,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression

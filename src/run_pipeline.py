@@ -44,15 +44,15 @@ def ensure_data(skip_download):
         return dl.find_data_root()
 
 
-def load_and_preprocess(root, students, sessions):
+def load_and_preprocess(root):
     """Load HR, EDA and ACC, clean them, and build a per-student/exam summary.
 
     Mirrors the preprocessing used in notebooks/03_stress_vs_performance.ipynb.
     """
     print("[2/5] Loading raw HR, EDA, ACC signals and grades...")
-    raw_hr = dl.load_all("HR", root, students=students, sessions=sessions)
-    raw_eda = dl.load_all("EDA", root, students=students, sessions=sessions)
-    raw_acc = dl.load_all("ACC", root, students=students, sessions=sessions)
+    raw_hr = dl.load_all("HR", root)
+    raw_eda = dl.load_all("EDA", root)
+    raw_acc = dl.load_all("ACC", root)
     grades = dl.load_grades(root)
 
     print("[3/5] Preprocessing: cleaning, 1-min binning, motion removal, exam cropping...")
@@ -92,29 +92,26 @@ def save_outputs(summary):
     summary.to_csv(out_csv, index=False)
     print(f"Saved per-student/per-exam summary to {out_csv}")
 
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
 
-        pct = summary.pivot(index="Student_ID", columns="Exam_Session", values="Percent")
-        fig, ax = plt.subplots(figsize=(9, 4))
-        pct.plot(kind="bar", ax=ax)
-        ax.set_ylabel("Grade (%)")
-        ax.set_title("Grades per student and exam (descriptive sanity check)")
-        out_fig = FIGURES_DIR / "grades_sanity_check.png"
-        fig.savefig(out_fig, dpi=150, bbox_inches="tight")
-        plt.close(fig)
-        print(f"Saved sanity-check figure to {out_fig}")
-    except Exception as e:
-        print(f"Could not save figure ({e})")
+    pct = summary.pivot(index="Student_ID", columns="Exam_Session", values="Percent")
+    fig, ax = plt.subplots(figsize=(9, 4))
+    pct.plot(kind="bar", ax=ax)
+    ax.set_ylabel("Grade (%)")
+    ax.set_title("Grades per student and exam (descriptive sanity check)")
+    out_fig = FIGURES_DIR / "grades_sanity_check.png"
+    fig.savefig(out_fig, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved sanity-check figure to {out_fig}")
 
 
 def run_feature_extraction():
-    """Step 4 (Person C): build the feature table and save results/features.csv."""
+    """Step 4: build the feature table and save results/features.csv."""
     import features as ft  # noqa: E402  (imported lazily: needs neurokit2)
 
-    print("[4/5] Extracting features (EDA decomposition, HRV, temperature trend, motion)...")
+    print("[4/5] Extracting features (EDA decomposition, heart rate, temperature trend, motion)...")
     table = ft.build_feature_table(verbose=False)
     RESULTS_DIR.mkdir(exist_ok=True)
     path = RESULTS_DIR / "features.csv"
@@ -124,7 +121,7 @@ def run_feature_extraction():
 
 
 def run_modelling(feature_table):
-    """Step 5 (Person D): leave-one-student-out evaluation of the models."""
+    """Step 5: leave-one-student-out evaluation of the models."""
     import model as md  # noqa: E402
 
     print("[5/5] Modelling and evaluation (leave-one-student-out)...")
@@ -141,14 +138,6 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--students", nargs="*", default=None,
-        help="Subset of student IDs, e.g. S1 S2 (default: all 10 students)",
-    )
-    parser.add_argument(
-        "--sessions", nargs="*", default=None,
-        help='Subset of exam sessions, e.g. "Midterm 1" Final (default: all 3 sessions)',
-    )
-    parser.add_argument(
         "--skip-download", action="store_true",
         help="Fail instead of downloading the dataset if it is not found locally",
     )
@@ -162,19 +151,13 @@ def main():
     )
     args = parser.parse_args()
 
-    students = args.students or dl.STUDENT_IDS
-    sessions = args.sessions or dl.EXAM_SESSIONS
-
     root = ensure_data(args.skip_download)
-    summary = load_and_preprocess(root, students, sessions)
+    summary = load_and_preprocess(root)
     save_outputs(summary)
 
     if args.skip_features:
         print("\n--skip-features set: stopping after the preprocessing summary.")
         return
-    if students != dl.STUDENT_IDS or sessions != dl.EXAM_SESSIONS:
-        print("\nFeature extraction and modelling always use the full dataset "
-              "(10 students x 3 exams), regardless of --students/--sessions.")
     feature_table = run_feature_extraction()
     if args.skip_model:
         print("\n--skip-model set: skipping predictive modelling.")
