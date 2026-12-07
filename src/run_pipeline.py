@@ -1,23 +1,35 @@
 """Pipeline orchestration for the Wearable Exam Stress project.
 
-Runs the stages that are implemented today: making sure the dataset is on
-disk, loading the raw signals and grades, and preprocessing them the same
-way notebooks/03_stress_vs_performance.ipynb does (cleaning, 1-minute
-binning, motion removal, cropping to the exam window, per-student z-scoring).
-The result is a per-student/per-exam summary table, saved to results/, plus
-a descriptive sanity-check figure saved to figures/.
+Runs, end to end and without touching any notebook:
+  1. Data availability — finds the local dataset or downloads it.
+  2. Loading and preprocessing (Person A/B) — HR/EDA cleaning, 1-minute
+     binning, motion removal, exam-window cropping, per-student z-scoring,
+     the same steps as notebooks/03_stress_vs_performance.ipynb. Saves a
+     per-student/per-exam summary table and a sanity-check figure.
+  3. Feature extraction (Person C, src/features.py) — EDA tonic/phasic
+     decomposition, HRV, temperature trend, motion, one row per student/exam.
+     Saves results/features.csv.
+  4. Predictive modelling and evaluation (Person D, src/model.py) —
+     classification and regression on the extracted features, evaluated with
+     Leave-One-Student-Out cross-validation, plus a student-block permutation
+     test. Saves results/model_*.csv and figures/model_*.png.
 
-This script does NOT extract physiological features beyond simple per-exam
-averages, and does NOT fit any predictive model or report any statistical
-result — see report_future_stages() below and the README for why, and see
-notebooks/03_stress_vs_performance.ipynb and docs/reference_paper_review.md
-for the project's actual statistical analysis.
+Stages 3 and 4 can be skipped with --skip-features (e.g. for a quick
+preprocessing-only run, or if neurokit2 is not installed); --skip-model runs
+feature extraction but not modelling. See notebooks/03_stress_vs_performance.ipynb,
+notebooks/04_features.ipynb, notebooks/05_modelling.ipynb and
+docs/reference_paper_review.md for the project's narrative analysis and
+discussion; this script reproduces the same underlying computations
+non-interactively but does not itself add commentary.
 
 Usage (from the repository root):
     python src/run_pipeline.py
     python src/run_pipeline.py --signal EDA
     python src/run_pipeline.py --students S1 S2 --sessions "Midterm 1" Final
-    python src/run_pipeline.py --skip-download   # fail instead of fetching the dataset
+    python src/run_pipeline.py --skip-download     # fail instead of fetching the dataset
+    python src/run_pipeline.py --skip-features      # stop after stage 2 (preprocessing summary)
+    python src/run_pipeline.py --skip-model         # run feature extraction, skip modelling
+    python src/run_pipeline.py --permutations 50    # faster, lower-resolution permutation test
 """
 
 import argparse
@@ -39,12 +51,12 @@ def ensure_data(skip_download):
     """Return the folder with S1 ... S10, downloading the dataset if needed."""
     try:
         root = dl.find_data_root()
-        print(f"[1/3] Data already present at: {root}")
+        print(f"[1/5] Data already present at: {root}")
         return root
     except FileNotFoundError:
         if skip_download:
             raise
-        print("[1/3] Data not found locally. Downloading from PhysioNet...")
+        print("[1/5] Data not found locally. Downloading from PhysioNet...")
         dd.download_and_extract()
         return dl.find_data_root()
 
@@ -54,13 +66,13 @@ def load_and_preprocess(root, students, sessions):
 
     Mirrors the preprocessing used in notebooks/03_stress_vs_performance.ipynb.
     """
-    print("[2/3] Loading raw HR, EDA, ACC signals and grades...")
+    print("[2/5] Loading raw HR, EDA, ACC signals and grades...")
     raw_hr = dl.load_all("HR", root, students=students, sessions=sessions)
     raw_eda = dl.load_all("EDA", root, students=students, sessions=sessions)
     raw_acc = dl.load_all("ACC", root, students=students, sessions=sessions)
     grades = dl.load_grades(root)
 
-    print("[3/3] Preprocessing: cleaning, 1-min binning, motion removal, exam cropping...")
+    print("[3/5] Preprocessing: cleaning, 1-min binning, motion removal, exam cropping...")
     hr = pp.clean_hr(raw_hr)
     eda = pp.clean_eda(raw_eda)
     minutes = pp.to_minutes(hr, name="HR").merge(
@@ -115,16 +127,29 @@ def save_outputs(summary):
         print(f"Could not save figure ({e})")
 
 
-def report_future_stages():
-    print()
-    print("Stages NOT yet available in this pipeline:")
-    print("  - Feature extraction (Person C): EDA tonic/phasic decomposition, HRV from IBI, etc.")
-    print("    Planned integration point: src/feature_extraction.py -> extract_features(raw_signals)")
-    print("  - Predictive modelling (Person D): fitting/evaluating a model on extracted features.")
-    print("    Planned integration point: src/model.py -> train_and_evaluate(features, grades)")
-    print("  This script does not invent features, predictions, or statistical results for")
-    print("  these stages. See notebooks/03_stress_vs_performance.ipynb and")
-    print("  docs/reference_paper_review.md for the analysis completed so far.")
+def run_feature_extraction():
+    """Stage 3 (Person C): build the feature table and save results/features.csv."""
+    import features as ft  # noqa: E402  (imported lazily: needs neurokit2)
+
+    print("[4/5] Extracting features (EDA decomposition, HRV, temperature trend, motion)...")
+    table = ft.build_feature_table(verbose=False)
+    RESULTS_DIR.mkdir(exist_ok=True)
+    path = RESULTS_DIR / "features.csv"
+    table.to_csv(path, index=False, float_format="%.4f")
+    print(f"Saved feature table to {path} ({len(table)} rows, {table.shape[1]} columns)")
+    return table
+
+
+def run_modelling(feature_table, n_permutations):
+    """Stage 4 (Person D): LOSO classification/regression, interpretation, permutation test."""
+    import model as md  # noqa: E402
+
+    print("[5/5] Predictive modelling and evaluation (LOSO)...")
+    md.assert_no_loso_leakage(feature_table)
+    for name in md.FEATURE_SETS:
+        print(f"  feature set: {name}")
+        md.run_full_analysis(feature_table, name, n_permutations=n_permutations, verbose=False)
+    print(f"Saved model_*.csv to {RESULTS_DIR} and model_*.png to {FIGURES_DIR}")
 
 
 def main():
@@ -143,6 +168,18 @@ def main():
         "--skip-download", action="store_true",
         help="Fail instead of downloading the dataset if it is not found locally",
     )
+    parser.add_argument(
+        "--skip-features", action="store_true",
+        help="Stop after the preprocessing summary; skip feature extraction and modelling",
+    )
+    parser.add_argument(
+        "--skip-model", action="store_true",
+        help="Run feature extraction but skip predictive modelling",
+    )
+    parser.add_argument(
+        "--permutations", type=int, default=300,
+        help="Number of permutations for the LOSO permutation test (default: 300)",
+    )
     args = parser.parse_args()
 
     students = args.students or dl.STUDENT_IDS
@@ -151,7 +188,18 @@ def main():
     root = ensure_data(args.skip_download)
     summary = load_and_preprocess(root, students, sessions)
     save_outputs(summary)
-    report_future_stages()
+
+    if args.skip_features:
+        print("\n--skip-features set: stopping after the preprocessing summary.")
+        return
+    if students != dl.STUDENT_IDS or sessions != dl.EXAM_SESSIONS:
+        print("\nFeature extraction and modelling always use the full dataset "
+              "(10 students x 3 exams), regardless of --students/--sessions.")
+    feature_table = run_feature_extraction()
+    if args.skip_model:
+        print("\n--skip-model set: skipping predictive modelling.")
+        return
+    run_modelling(feature_table, args.permutations)
 
 
 if __name__ == "__main__":
