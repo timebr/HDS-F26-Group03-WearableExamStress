@@ -42,8 +42,9 @@ Secondary analysis: is the long final more stressful than the short midterms?
 | Preprocessing | Plausibility checks, EDA low-pass filter, 1-minute bins, removal of high-motion minutes, cropping to the exam window, per-student z-scoring | `src/preprocessing.py` |
 | Features | One row per student and exam: EDA mean, tonic level and SCR peaks (NeuroKit2), HR mean/std/change, HRV from IBI, TEMP mean and slope, motion | `src/features.py`, `notebooks/04_features.ipynb` |
 | Association | Spearman correlation between students, repeated-measures correlation within students, Wilcoxon test midterm vs final | `notebooks/02_*.ipynb`, `notebooks/03_*.ipynb` |
-| Models | Regression: mean and session-mean baselines, linear regression, a paper-style regression tree. Classification (above/below the median grade): majority baseline, logistic regression, shallow tree | `src/model.py` |
-| Evaluation | Leave-one-student-out: imputation, scaling and the median cutoff are fit on the training students only. Student-block permutation test (300 permutations) | `src/model.py`, `notebooks/05_modelling.ipynb` |
+| Models | Target: grade above or below the median ("high"/"low"). Logistic Regression (with StandardScaler in a Pipeline), a Decision Tree (max depth 3), and a baseline that always predicts the most common class | `src/model.py` |
+| Evaluation | Leave-one-student-out: each student is the test set once, so the 3 exams of a student are never split between training and test. The median and the scaling are fit on the training students only. Confusion matrix, accuracy, sensitivity, specificity, ROC-AUC | `src/model.py`, `notebooks/05_modelling.ipynb` |
+| Paper comparison | A regression tree like the paper's, scored with R² on its training data and on held-out students | `src/model.py` |
 
 ## Results
 
@@ -52,24 +53,23 @@ between-student correlations of HR or EDA with grade is significant (all p ≥ 0
 students, r_rm = 0.20 for HR (p = 0.39) and 0.20 for EDA (p = 0.38). With only 10 students, a small or moderate
 effect cannot be ruled out.
 
-**Prediction** (`notebooks/05_modelling.ipynb`, pooled over the 30 held-out predictions, paper feature set):
+**Prediction** (`notebooks/05_modelling.ipynb`, all 30 exams predicted with leave-one-student-out, paper features):
 
-| Model | Evaluated on | R² | RMSE (grade %) |
-|---|---|---|---|
-| Kasap & Kurt regression tree | training data (in-sample) | 0.78 | 10.27 |
-| Our paper-style tree | training data (in-sample) | 0.78 | 7.11 |
-| Our paper-style tree | held-out students | −0.76 | 19.90 |
-| Linear regression | held-out students | −0.34 | 17.37 |
-| Mean-only baseline | held-out students | −0.15 | 16.06 |
-| Session-mean baseline | held-out students | −0.16 | 16.13 |
+| Model | Accuracy | Sensitivity | Specificity | ROC-AUC |
+|---|---|---|---|---|
+| Baseline (always "high") | 0.53 | 1.00 | 0.00 | 0.50 |
+| Logistic Regression | 0.50 | 0.56 | 0.43 | 0.61 |
+| Decision Tree | 0.57 | 0.56 | 0.57 | 0.60 |
 
-No model beats the baselines on held-out students, with either feature set. High/low classification is at chance
-(balanced accuracy 0.40–0.56), and none of the four permutation tests is significant (all p ≥ 0.46). The tree fits
-the paper's R² on the data it was trained on, but that fit does not carry over to a new student. The extended
-features do worse than the three averages (linear regression R² = −1.43), as expected with 10 features and 27
-training rows.
+Neither model is clearly better than the baseline, so the features cannot tell whether a new student gets a high or a
+low grade. With the extended features the Decision Tree gets worse (accuracy 0.30): more features with only 27
+training rows makes overfitting easier.
 
-**Comparison with the paper.** We reproduce the paper's in-sample fit, but not its conclusion that the signals
+**Paper's regression tree:** our tree reaches **R² = 0.78 on its training data**, the same as the paper, but
+**R² = −0.76 on held-out students**, which is worse than always predicting the average grade. The paper's high R²
+comes from scoring the tree on the data it was trained on.
+
+**Comparison with the paper.** We reproduce the paper's fit on the training data, but not its conclusion that the signals
 predict grades. Remaining differences: our preprocessing (filtering, motion removal, z-scoring) and tree
 implementation (`scikit-learn`, not R's `rpart`) differ from theirs, and we did not reproduce their bootstrap or
 temporal analysis. See [`docs/reference_paper_review.md`](docs/reference_paper_review.md) for the full comparison.
@@ -77,21 +77,21 @@ temporal analysis. See [`docs/reference_paper_review.md`](docs/reference_paper_r
 ## Limitations
 
 - **Sample size:** 10 students and 30 exams. Every test has low power, and one student moves accuracy by 10 points.
-- **Bias and generalisability:** one course, one cohort, one wristband model. Results say nothing about other
-  student groups, exam types or devices, and with 10 people we cannot check whether the models work equally well
-  for different groups of students.
+- **Bias and fairness:** the dataset has no information on age, sex or other subgroups, so we cannot check whether
+  the models work equally well for different groups (Lecture 9). It is one course, one cohort and one wristband
+  model, so the results may not hold for other students, exams or devices.
 - **Signal quality:** wrist EDA and HR are sensitive to motion and sensor contact. HRV is missing for 12 of 30 exams,
   so it is left out of the models.
 - **No causal claims:** coefficients and tree splits describe association in this sample only.
 
 ## How to reproduce
 
-**Locally** (Python 3.11+):
+**Locally** (Python 3.12 or newer):
 
 ```bash
 pip install -r requirements.txt
 python src/download_data.py           # downloads and unpacks the dataset into data/ (about 80 MB)
-python src/run_pipeline.py            # all stages, a few minutes; --permutations 50 for a quicker run
+python src/run_pipeline.py            # all steps, about 1 minute
 ```
 
 The pipeline runs data download, loading, preprocessing, feature extraction and modelling, and writes tables to

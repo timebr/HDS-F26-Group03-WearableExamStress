@@ -99,10 +99,9 @@ summarized in the last row below and compared in detail in Section 9.
 - Conceptually similar goal: relating physiological stress to exam performance.
 - **TEMP is now used** by the modelling pipeline (Person D, `src/features.py`/`src/model.py`), though not by the
   correlation notebook (`03_stress_vs_performance.ipynb`), which still only uses HR and EDA.
-- **A predictive model is now implemented** (Person D): classification and regression models on EDA/HR/TEMP
-  features (plus an extended RQ-3 feature set), with Leave-One-Student-Out evaluation. See Section 9 for how this
-  compares to the paper's regression tree — it is an extension with a different evaluation protocol, not a
-  reproduction of the paper's R²/RMSE.
+- **Predictive models are now implemented** (Person D): Logistic Regression and a Decision Tree on EDA/HR/TEMP
+  features (plus an extended feature set), evaluated with leave-one-student-out, and a regression tree like the
+  paper's. See Section 9.
 
 **Not reproduced yet:**
 - **TEMP is still not used in the correlation notebook** (`03_stress_vs_performance.ipynb`); only the modelling
@@ -115,66 +114,45 @@ summarized in the last row below and compared in detail in Section 9.
   EDA, 1-minute aggregation, exam-window cropping, and motion-based minute removal using the accelerometer. The
   paper's exact preprocessing steps are its own and are not guaranteed to match ours, so the per-student/per-exam
   summary values are not expected to be numerically identical even where the same raw signals are used.
-- **The paper's exact regression tree (`rpart`, in-sample) is not reproduced.** We fit comparable but not
-  identical models (logistic/linear regression, a shallow `sklearn` decision tree, dummy baselines) and
-  deliberately evaluate them differently (Leave-One-Student-Out instead of in-sample) — see Section 9.
+- **The paper's exact tree is not available.** We fit the same kind of tree with `scikit-learn` instead of R's
+  `rpart`, so the splits are not identical — see Section 9.
 
-Given all of the above, our current correlation results should be read as an **independent, preliminary check**
-using the same raw dataset — not as a reproduction of, or a direct comparison against, the paper's regression-tree
-performance (R² = 0.78, RMSE = 10.27). The two analyses currently answer related but not identical questions with
-different methods.
+Given all of the above, our correlation results are an independent check on the same raw dataset, not a direct
+reproduction of the paper's tests.
 
 ## 9. Predictive modelling comparison (Person D)
 
-This section compares the paper's regression tree against the predictive modelling implemented in
-[`src/model.py`](../src/model.py) / [`notebooks/05_modelling.ipynb`](../notebooks/05_modelling.ipynb), built on
-Person C's feature table ([`src/features.py`](../src/features.py)).
+Code: [`src/model.py`](../src/model.py), results: [`notebooks/05_modelling.ipynb`](../notebooks/05_modelling.ipynb).
 
-**What we reproduce in spirit, not exactly:**
-- The same input signals (EDA, HR, TEMP averages — our `paper` feature set) and the same general goal (predict
-  exam grade from physiological features).
-- A regression tree like the paper's (`sklearn.tree.DecisionTreeRegressor`, not R's `rpart`), plus a shallow
-  classification tree, logistic/linear regression, and dummy and session-mean baselines the paper does not report.
+**What is the same as in the paper:** the same three input features (EDA, HR and TEMP averages, our `paper` feature
+set) and the same kind of model (a regression tree that predicts the grade).
 
-**What differs, deliberately:**
-- **Target type.** The paper predicts the continuous grade only. We predict both the continuous `Grade_pct`
-  (regression, closer to the paper) and a binary high/low split (classification, our own extension — see below).
-- **Evaluation protocol — the main difference.** The paper's R² = 0.78 / RMSE = 10.27 are computed **in-sample**
-  (the tree is evaluated on the same 30 observations it was fit on). We evaluate with **Leave-One-Student-Out
-  (LOSO)** cross-validation: every prediction is made for a student the model never trained on. We consider this
-  a fairer test of whether physiological features generalize to a new student, as already flagged as a gap in
-  Section 8 above, but it is why our numbers are **not comparable** to the paper's: an in-sample R² and an
-  out-of-sample (LOSO) R² answer different questions and will typically favor the in-sample one even when the
-  underlying signal is identical.
-- **Classification target definition.** The paper has no classification target to compare against. Ours
-  (`Grade_pct >= median of the training fold's Grade_pct`) is our own design choice, documented in `src/model.py`,
-  not derived from the paper.
-- **Feature set.** We additionally evaluate an `extended` feature set (RQ 3: SCR rate/amplitude, HRV-adjacent
-  motion and temperature-trend features) that the paper does not use.
-- **Significance testing of model performance.** The paper does not report a permutation test of its regression
-  tree's predictive performance (its Welch ANOVA / bootstrap, Section 4-6 above, test *between-session signal
-  differences*, not predictive accuracy). We implement a student-block permutation test of the LOSO statistics
-  specifically (see `src/model.py`'s docstring for the full method); this has no counterpart to compare against in
-  the paper.
+**What we do differently:**
+- **Evaluation.** The paper reports R² = 0.78 on the same 30 exams the tree was trained on. We also test on students
+  the model has not seen: each student is left out once and predicted by a model trained on the other 9
+  (leave-one-student-out). This keeps all exams of one student on the same side of the split (Lecture 9).
+- **Classification.** In addition, we predict whether a grade is above or below the median ("high"/"low") with
+  Logistic Regression and a Decision Tree (Lecture 8), compared with a baseline that always predicts the most
+  common class. The paper has no classification part.
+- **Extended features.** We also try our extra features (SCR peaks, temperature slope, movement, ...).
 
-**Result:** pooled LOSO R² is **below the dummy (mean-only) and session-mean baselines** for every regression
-model on both feature sets, and pooled classification balanced accuracy is close to chance; the permutation test
-does not reject the null in any of the four classification/regression × feature-set combinations tested (all
-p ≥ 0.46).
+**Result:**
 
-The gap to the paper is shown directly rather than only argued: our paper-style regression tree on EDA, HR and
-TEMP means reaches **R² ≈ 0.78 in-sample** (the paper's number) but **R² ≈ −0.76 under LOSO**
-(`notebooks/05_modelling.ipynb`, section 6b). A tree flexible enough to fit 30 rows that well does so without any
-signal that generalises to a new student. We still cannot test the paper's own fitted tree, since its code and
-model are not available.
+| | R² on training data | R² on held-out students |
+|---|---|---|
+| Kasap & Kurt (2025), `rpart` tree | 0.78 | not reported |
+| Our tree (`scikit-learn`), paper features | 0.78 | −0.76 |
+
+We get the same R² as the paper on the training data, but on new students the tree is worse than predicting the
+average grade (R² below 0). The classifiers are not better than the baseline either (accuracy 0.50–0.57 vs. 0.53,
+ROC-AUC about 0.6). So the paper's R² = 0.78 is most likely overfitting, and we find no evidence that these
+features predict grades. We cannot test the paper's own fitted tree, because its code is not available.
 
 ## 10. Limitations to discuss
 
 - **Small sample size:** 10 students and 30 student-exam observations in both the paper and our project severely
   limit statistical power; weak-to-moderate associations are unlikely to reach significance in either analysis.
-  For the LOSO modelling in Section 9, this also means only 27 training rows per fold (fewer still for the
-  `extended` feature set relative to its 10 features), and a permutation test resolution floor of about
-  1/(300+1) ≈ 0.0033 since only 300 of 10! ≈ 3.6 million possible student-label permutations are sampled.
+  For the models in Section 9, this also means only 27 training rows each time a student is left out.
 - **Observational data:** neither study manipulates stress experimentally; physiological signals reflect many
   factors besides exam-related stress (caffeine, sleep, posture, ambient temperature, baseline fitness), which
   cannot be fully disentangled from either dataset.

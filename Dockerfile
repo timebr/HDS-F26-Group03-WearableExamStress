@@ -7,7 +7,7 @@
 # The dataset is NOT baked into the image: mount a local ./data directory (or
 # let the container download it on first run via src/download_data.py).
 
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 

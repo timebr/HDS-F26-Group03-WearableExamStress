@@ -1,35 +1,18 @@
-"""Pipeline orchestration for the Wearable Exam Stress project.
+"""Runs the whole project from the command line, without notebooks.
 
-Runs, end to end and without touching any notebook:
-  1. Data availability — finds the local dataset or downloads it.
-  2. Loading and preprocessing (Person A/B) — HR/EDA cleaning, 1-minute
-     binning, motion removal, exam-window cropping, per-student z-scoring,
-     the same steps as notebooks/03_stress_vs_performance.ipynb. Saves a
-     per-student/per-exam summary table and a sanity-check figure.
-  3. Feature extraction (Person C, src/features.py) — EDA tonic/phasic
-     decomposition, HRV, temperature trend, motion, one row per student/exam.
-     Saves results/features.csv.
-  4. Predictive modelling and evaluation (Person D, src/model.py) —
-     classification and regression on the extracted features, evaluated with
-     Leave-One-Student-Out cross-validation, plus a student-block permutation
-     test. Saves results/model_*.csv and figures/model_*.png.
-
-Stages 3 and 4 can be skipped with --skip-features (e.g. for a quick
-preprocessing-only run, or if neurokit2 is not installed); --skip-model runs
-feature extraction but not modelling. See notebooks/03_stress_vs_performance.ipynb,
-notebooks/04_features.ipynb, notebooks/05_modelling.ipynb and
-docs/reference_paper_review.md for the project's narrative analysis and
-discussion; this script reproduces the same underlying computations
-non-interactively but does not itself add commentary.
+  1. Data: find the dataset in data/ or download it.
+  2. Loading: HR, EDA, ACC and grades.
+  3. Preprocessing: cleaning, 1-minute bins, motion removal, exam cropping,
+     per-student z-scoring (as in notebook 03). Saves a summary table and a figure.
+  4. Features (src/features.py): one row per student and exam. Saves results/features.csv.
+  5. Modelling (src/model.py): leave-one-student-out evaluation of Logistic
+     Regression and a Decision Tree. Saves results/model_*.csv and figures/model_*.png.
 
 Usage (from the repository root):
     python src/run_pipeline.py
-    python src/run_pipeline.py --signal EDA
-    python src/run_pipeline.py --students S1 S2 --sessions "Midterm 1" Final
-    python src/run_pipeline.py --skip-download     # fail instead of fetching the dataset
-    python src/run_pipeline.py --skip-features      # stop after stage 2 (preprocessing summary)
-    python src/run_pipeline.py --skip-model         # run feature extraction, skip modelling
-    python src/run_pipeline.py --permutations 50    # faster, lower-resolution permutation test
+    python src/run_pipeline.py --skip-download   # fail instead of downloading the data
+    python src/run_pipeline.py --skip-features   # stop after step 3
+    python src/run_pipeline.py --skip-model      # stop after step 4
 """
 
 import argparse
@@ -128,7 +111,7 @@ def save_outputs(summary):
 
 
 def run_feature_extraction():
-    """Stage 3 (Person C): build the feature table and save results/features.csv."""
+    """Step 4 (Person C): build the feature table and save results/features.csv."""
     import features as ft  # noqa: E402  (imported lazily: needs neurokit2)
 
     print("[4/5] Extracting features (EDA decomposition, HRV, temperature trend, motion)...")
@@ -140,15 +123,16 @@ def run_feature_extraction():
     return table
 
 
-def run_modelling(feature_table, n_permutations):
-    """Stage 4 (Person D): LOSO classification/regression, interpretation, permutation test."""
+def run_modelling(feature_table):
+    """Step 5 (Person D): leave-one-student-out evaluation of the models."""
     import model as md  # noqa: E402
 
-    print("[5/5] Predictive modelling and evaluation (LOSO)...")
-    md.assert_no_loso_leakage(feature_table)
-    for name in md.FEATURE_SETS:
-        print(f"  feature set: {name}")
-        md.run_full_analysis(feature_table, name, n_permutations=n_permutations, verbose=False)
+    print("[5/5] Modelling and evaluation (leave-one-student-out)...")
+    results = md.run_all(feature_table)
+    for name, r in results.items():
+        print(f"\n{name} features:")
+        print(r["metrics"].round(2).to_string(index=False))
+        print(r["paper_tree_r2"].round(2).to_string(index=False))
     print(f"Saved model_*.csv to {RESULTS_DIR} and model_*.png to {FIGURES_DIR}")
 
 
@@ -176,10 +160,6 @@ def main():
         "--skip-model", action="store_true",
         help="Run feature extraction but skip predictive modelling",
     )
-    parser.add_argument(
-        "--permutations", type=int, default=300,
-        help="Number of permutations for the LOSO permutation test (default: 300)",
-    )
     args = parser.parse_args()
 
     students = args.students or dl.STUDENT_IDS
@@ -199,7 +179,7 @@ def main():
     if args.skip_model:
         print("\n--skip-model set: skipping predictive modelling.")
         return
-    run_modelling(feature_table, args.permutations)
+    run_modelling(feature_table)
 
 
 if __name__ == "__main__":
