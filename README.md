@@ -137,7 +137,7 @@ Dockerfile          container image that runs the pipeline
 | Member | Main contributions |
 |---|---|
 | Tim Eberle | Selected the dataset, managing the distribution of the work, feature extraction, cleanup of the repository |
-| Luca Medina Stancioli | TODO |
+| Luca Medina Stancioli | Selected and justified the reference paper for reproduction and wrote the methodology comparison (`docs/reference_paper_review.md`); reorganized the repository into `src/`, set up `requirements.txt`, and built the Docker image and `run_pipeline.py` orchestration |
 | Zhen Ming Terence Tng | TODO |
 
 ## External sources and AI use
