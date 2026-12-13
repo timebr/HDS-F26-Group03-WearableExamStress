@@ -112,23 +112,6 @@ def load_all(signal, root=None, students=STUDENT_IDS, sessions=EXAM_SESSIONS):
     return df
 
 
-def window_features(df, window_s=60, value_col="value"):
-    """Mean, std, min and max of a signal in windows of `window_s` seconds.
-
-    One row per student, exam and window. `minute` is the window start in
-    minutes, handy for plotting over the course of the exam.
-    """
-    df = df.copy()
-    df["window"] = (df["time_s"] // window_s).astype(int)
-    feats = (
-        df.groupby(["Student_ID", "Exam_Session", "window"], observed=True)[value_col]
-        .agg(["mean", "std", "min", "max"])
-        .reset_index()
-    )
-    feats["minute"] = feats["window"] * window_s / 60
-    return feats
-
-
 def session_summary(df, value_col="value"):
     """One row per student and exam: mean, std, median and duration."""
     out = (

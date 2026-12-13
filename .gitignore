@@ -236,5 +236,3 @@ figures/*
 !results/.gitkeep
 !figures/.gitkeep
 
-# Assignment 11: the 12-row Docker test table must be committed
-!docker_project/test.csv

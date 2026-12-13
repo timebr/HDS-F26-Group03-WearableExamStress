@@ -6,10 +6,9 @@ Two groups of features:
   temperature over the exam. These are what the paper's tests and regression
   tree use, so the reproduction (RQ 1 and 2) uses only these.
 * Extended features (RQ 3): EDA split into a slow tonic level and fast phasic
-  responses (skin conductance responses, SCRs) with NeuroKit2, heart rate
-  variability (HRV) from the inter-beat intervals, the trend in skin
-  temperature, how much the student moved, and the change from the start to
-  the end of the exam.
+  responses (skin conductance responses, SCRs) with NeuroKit2, the spread of
+  the heart rate, the trend in skin temperature, how much the student moved,
+  and the change from the start to the end of the exam.
 
 All features are computed on the exam itself (cropped with
 preprocessing.exam_starts and EXAM_LENGTH_MIN), not on the hours before and
@@ -33,11 +32,11 @@ import preprocessing as pp
 KEYS = pp.KEYS
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# Feature sets for the models (Person D can import these)
+# Feature sets for the models
 PAPER_FEATURES = ["eda_mean", "hr_mean", "temp_mean"]
 # Extra features for RQ 3, available for all 30 exams. eda_tonic_mean is left
 # out because it is almost identical to eda_mean (the phasic part averages to
-# about zero), and ibi_mean_ms because it is just 60000 / hr_mean.
+# about zero).
 EXTENDED_FEATURES = [
     "scr_per_min", "scr_amp_mean",
     "hr_std",
@@ -45,21 +44,6 @@ EXTENDED_FEATURES = [
     "motion_mean",
     "eda_tonic_change", "hr_change",
 ]
-# HRV is only computed when there are at least MIN_IBI_PAIRS neighbouring
-# beats. The E4 recorded very few clean beats in Midterm 1 (10-37 pairs in 90
-# min for every student) and in Midterm 2 for S7 and S8, so these columns are
-# missing for 12 of the 30 exams. Use them only in a subset analysis.
-HRV_FEATURES = ["hrv_sdnn_ms", "hrv_rmssd_ms", "hrv_pnn50"]
-
-# Inter-beat intervals outside this range are not plausible heart beats
-# (0.3 s = 200 bpm, 1.5 s = 40 bpm, same limits as clean_hr).
-IBI_MIN_S, IBI_MAX_S = 0.3, 1.5
-# The E4 drops beats it is unsure about. Two listed beats count as neighbours
-# (so their difference can go into RMSSD) only if the time between them equals
-# the second interval, up to this tolerance.
-IBI_GAP_TOL_S = 0.05
-# Fewer neighbouring beats than this: HRV is set to missing (too few to trust)
-MIN_IBI_PAIRS = 100
 # Minutes at the start and end of the exam compared for the "change" features
 EDGE_MIN = 15
 # SCRs smaller than this (µS) are treated as noise. 0.01 µS is the lowest
@@ -172,7 +156,7 @@ def eda_features(eda_exam):
 
 
 # ---------------------------------------------------------------------------
-# Heart rate and HRV
+# Heart rate
 # ---------------------------------------------------------------------------
 
 def hr_features(hr_exam):
@@ -184,46 +168,6 @@ def hr_features(hr_exam):
             "hr_change": _edge_change(g, "value", session),
         }
     return per_exam(hr_exam, _one)
-
-
-def hrv_from_ibi(ibi_s, beat_time_s):
-    """Time-domain HRV from E4 inter-beat intervals, respecting gaps.
-
-    The E4 leaves out beats it could not detect reliably, so the list of IBIs
-    is not a continuous series. NeuroKit2's hrv_time assumes a continuous
-    series, so we compute the same standard measures ourselves:
-      SDNN   standard deviation of all valid intervals (only if there are
-             at least MIN_IBI_PAIRS neighbouring beats)
-      RMSSD  root mean square of differences between *neighbouring* intervals
-             (pairs across a gap are skipped)
-      pNN50  share of neighbouring differences larger than 50 ms
-    """
-    ibi = np.asarray(ibi_s, dtype=float)
-    t = np.asarray(beat_time_s, dtype=float)
-    valid = (ibi >= IBI_MIN_S) & (ibi <= IBI_MAX_S)
-    ibi, t = ibi[valid], t[valid]
-    out = {"ibi_n_beats": len(ibi), "ibi_mean_ms": np.nan, "hrv_sdnn_ms": np.nan,
-           "hrv_rmssd_ms": np.nan, "hrv_pnn50": np.nan, "ibi_n_pairs": 0}
-    if len(ibi) < 2:
-        return out
-    # Beat i follows beat i-1 directly if the time between them equals IBI i
-    neighbour = np.abs(np.diff(t) - ibi[1:]) < IBI_GAP_TOL_S
-    diffs = np.diff(ibi)[neighbour] * 1000
-    out.update({"ibi_mean_ms": ibi.mean() * 1000, "ibi_n_pairs": int(neighbour.sum())})
-    # With only a handful of beats spread over the whole exam, SDNN mostly
-    # measures slow changes in heart rate, not beat-to-beat variability.
-    if out["ibi_n_pairs"] >= MIN_IBI_PAIRS:
-        out["hrv_sdnn_ms"] = ibi.std(ddof=1) * 1000
-        out["hrv_rmssd_ms"] = np.sqrt(np.mean(diffs ** 2))
-        out["hrv_pnn50"] = np.mean(np.abs(diffs) > 50)
-    return out
-
-
-def ibi_features(ibi_exam):
-    """HRV features per exam from the cropped IBI table."""
-    def _one(g, session):
-        return hrv_from_ibi(g["ibi_s"], g["time_s"])
-    return per_exam(ibi_exam, _one)
 
 
 # ---------------------------------------------------------------------------
@@ -278,15 +222,13 @@ def build_feature_table(root=None, verbose=True):
 
     log("loading and decomposing EDA (NeuroKit2)")
     eda = eda_decompose(pp.clean_eda(dl.load_all("EDA", root)))
-    log("loading IBI, TEMP and ACC")
-    ibi = dl.load_all("IBI", root)
+    log("loading TEMP and ACC")
     temp = dl.load_all("TEMP", root)
     acc = dl.load_all("ACC", root)
 
     tables = [
         eda_features(add_exam_minute(eda, starts)),
         hr_features(add_exam_minute(hr, starts)),
-        ibi_features(add_exam_minute(ibi, starts)),
         temp_features(add_exam_minute(temp, starts)),
         motion_features(acc, starts),
     ]
