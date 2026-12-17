@@ -136,7 +136,7 @@ Dockerfile          container image that runs the pipeline
 
 | Member | Main contributions |
 |---|---|
-| Tim Eberle | Selected the dataset, managing the distribution of the work, feature extraction, cleanup of the repository |
+| Tim Eberle | Selected the dataset and set up the repository; wrote the data loading and preprocessing (`src/data_loader.py`, `src/preprocessing.py`) and the midterm analyses with their slides (`notebooks/02_*`, `notebooks/03_*`); planned and split the remaining work after the midterm; built the feature extraction (`src/features.py`, `notebooks/04_features.ipynb`); reviewed the modelling, added leakage checks to the leave-one-student-out evaluation and simplified `src/model.py`; final cleanup of the code and README |
 | Luca Medina Stancioli | Selected and justified the reference paper for reproduction and wrote the methodology comparison (`docs/reference_paper_review.md`); reorganized the repository into `src/`, set up `requirements.txt`, and built the Docker image and `run_pipeline.py` orchestration |
 | Zhen Ming Terence Tng | Built the prediction models (`src/model.py`, `notebooks/05_modelling.ipynb`): Logistic Regression and Decision Tree classifiers for high vs. low grade, tested with leave-one-student-out cross-validation against a majority-class baseline, and reported with accuracy, sensitivity, specificity, ROC-AUC, confusion matrices and ROC curves. Rebuilt the paper's regression tree and showed that its R² = 0.78 only holds on the training data (about −0.76 on held-out students). Wrote up the limitations of the modelling |
 
