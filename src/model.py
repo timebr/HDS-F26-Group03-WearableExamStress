@@ -18,7 +18,8 @@ and ROC-AUC.
 Comparison with the paper: Kasap & Kurt (2025) report R^2 = 0.78 for a
 regression tree that was scored on the same data it was trained on. We fit
 the same kind of tree and score it both on its training data and on
-held-out students.
+held-out students, next to a baseline that guesses the average grade of the
+other students.
 
 Run from the repository root:
     python src/model.py
@@ -125,9 +126,19 @@ def paper_tree_r2(df, features):
         predicted[test.index] = make_tree().fit(train[features], train["Grade_pct"]).predict(test[features])
     r2_held_out = r2_score(y, predicted)
 
+    # Baseline: predict each held-out student's grade as the average of the other 9 students.
+    # On training data this would be R^2 = 0 by definition; on held-out students it is
+    # slightly below 0, so a useful model has to beat this number, not 0.
+    mean_prediction = pd.Series(index=df.index, dtype=float)
+    for student in df["Student_ID"].unique():
+        test = df["Student_ID"] == student
+        mean_prediction[test] = df.loc[~test, "Grade_pct"].mean()
+    r2_baseline = r2_score(y, mean_prediction)
+
     return pd.DataFrame({
-        "evaluated_on": ["training data (as in the paper)", "held-out students"],
-        "r2": [r2_training, r2_held_out],
+        "evaluated_on": ["training data (as in the paper)", "held-out students",
+                         "held-out students, baseline (mean grade of the other 9 students)"],
+        "r2": [r2_training, r2_held_out, r2_baseline],
     })
 
 
