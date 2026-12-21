@@ -48,12 +48,15 @@ Secondary analysis: is the long final more stressful than the short midterms?
 
 ## Results
 
-**Association** (`notebooks/03_stress_vs_performance.ipynb`, 30 student-exam observations). None of the six
+**Secondary analysis: is the long final more stressful than the short midterms?**(`notebooks/02_midterm_vs_final.ipynb`, Wilcoxon signed-rank test, 10 students)
+ No clear difference in stress between the short midterms and the long final. Heart rate was lower in the final for 9 of 10 students, but not significantly (p = 0.08); EDA was mixed (p = 0.63). Stress was highest in the first minutes of every exam.
+
+**Association (RQ 1)** (`notebooks/03_stress_vs_performance.ipynb`, 30 student-exam observations). None of the six
 between-student correlations of HR or EDA with grade is significant (all p ≥ 0.33, with inconsistent signs). Within
 students, r_rm = 0.20 for HR (p = 0.39) and 0.20 for EDA (p = 0.38). With only 10 students, a small or moderate
 effect cannot be ruled out.
 
-**Prediction** (`notebooks/05_modelling.ipynb`, all 30 exams predicted with leave-one-student-out, paper features):
+**Prediction (RQ 2)** (`notebooks/05_modelling.ipynb`, all 30 exams predicted with leave-one-student-out, paper features):
 
 | Model | Accuracy | Sensitivity | Specificity | ROC-AUC |
 |---|---|---|---|---|
@@ -62,22 +65,25 @@ effect cannot be ruled out.
 | Decision Tree | 0.57 | 0.56 | 0.57 | 0.60 |
 
 Neither model is clearly better than the baseline, so the features cannot tell whether a new student gets a high or a
-low grade. With the extended features the Decision Tree gets worse (accuracy 0.30): more features with only 27
-training rows makes overfitting easier.
+low grade. 
 
-**Paper's regression tree:** our tree reaches **R² = 0.78 on its training data**, the same as the paper, but
-**R² = −0.76 on held-out students**, which is worse than always predicting the average grade. The paper's high R²
-comes from scoring the tree on the data it was trained on.
+**Extended features (RQ 3).** The richer features do not help. Logistic Regression stays about the same (accuracy
+0.53, ROC-AUC 0.62), and the Decision Tree gets clearly worse (accuracy 0.30, ROC-AUC 0.26). The paper-style
+regression tree drops from R² = −0.76 to −1.75 on held-out students. With 10 features and only 27 training rows per
+fold, the trees overfit more easily, so more features without real signal make predictions worse, not better.
+
+**Paper's regression tree:** our tree reaches **R² = 0.78 on its training data**, the same as the paper, but **R² = −0.76 on held-out students**. On held-out students even guessing the training students' average grade gets R² = −0.15 (leaving out a strong student lowers the training average and vice versa), so −0.15 is the bar a useful model has to beat instead of 0, and the tree is clearly below it. Lastly,the paper's high R² comes from scoring the tree on the data it was trained on.
 
 | | R² on training data | R² on held-out students |
 |---|---|---|
 | Kasap & Kurt (2025), `rpart` tree | 0.78 | not reported |
 | Our tree (`scikit-learn`), paper features | 0.78 | −0.76 |
+| Our tree (`scikit-learn`), extended features | 0.79 | −1.75 |
+| Baseline: guess the training students' average | 0.00 | −0.15 |
 
 
 **Comparison with the paper.** We reproduce the paper's fit on the training data, but not its conclusion that the signals
-predict grades. Remaining differences: our preprocessing (filtering, motion removal, z-scoring) and tree
-implementation (`scikit-learn`, not R's `rpart`) differ from theirs, and we did not reproduce their bootstrap or
+predict grades. Remaining differences: our preprocessing (filtering, motion removal, z-scoring) and tree implementation (`scikit-learn`, not R's `rpart`) differ from theirs, and we did not reproduce their bootstrap or
 temporal analysis.
 
 ## Limitations
@@ -131,9 +137,6 @@ Dockerfile          container image that runs the pipeline
 
 
 ## Contributions
-
-<!-- TODO: fill in before submission -->
-
 | Member | Main contributions |
 |---|---|
 | Tim Eberle | Selected the dataset and set up the repository; wrote the data loading and preprocessing (`src/data_loader.py`, `src/preprocessing.py`) and the midterm analyses with their slides (`notebooks/02_*`, `notebooks/03_*`); planned and split the remaining work after the midterm; built the feature extraction (`src/features.py`, `notebooks/04_features.ipynb`); reviewed the modelling, added leakage checks to the leave-one-student-out evaluation and simplified `src/model.py`; final cleanup of the code and README |
